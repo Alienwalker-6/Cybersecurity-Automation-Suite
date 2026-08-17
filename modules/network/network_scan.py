@@ -6,11 +6,32 @@ from core.runner import ModuleResult
 class NetworkScan:
     name = "network_scan"
 
+    # Common TCP ports used for initial discovery
+    COMMON_PORTS = {
+        21: "ftp",
+        22: "ssh",
+        23: "telnet",
+        25: "smtp",
+        53: "dns",
+        80: "http",
+        110: "pop3",
+        143: "imap",
+        443: "https",
+        3306: "mysql",
+        5432: "postgresql",
+        6379: "redis",
+        8000: "http-alt",
+        8080: "http-proxy",
+    }
+
     @staticmethod
     def run(target: str) -> ModuleResult:
         findings = []
 
         try:
+            # --------------------------------------------------
+            # HOST RESOLUTION
+            # --------------------------------------------------
             ip_address = socket.gethostbyname(target)
 
             findings.append(
@@ -21,24 +42,10 @@ class NetworkScan:
                 }
             )
 
-            common_ports = {
-                21: "ftp",
-                22: "ssh",
-                23: "telnet",
-                25: "smtp",
-                53: "dns",
-                80: "http",
-                110: "pop3",
-                143: "imap",
-                443: "https",
-                3306: "mysql",
-                5432: "postgresql",
-                6379: "redis",
-                8000: "http-alt",
-                8080: "http-proxy",
-            }
-
-            for port, service in common_ports.items():
+            # --------------------------------------------------
+            # TCP PORT SCANNING
+            # --------------------------------------------------
+            for port, service in NetworkScan.COMMON_PORTS.items():
                 sock = socket.socket(
                     socket.AF_INET,
                     socket.SOCK_STREAM,
@@ -64,13 +71,24 @@ class NetworkScan:
                 finally:
                     sock.close()
 
+            # --------------------------------------------------
+            # RESULT
+            # --------------------------------------------------
+            open_ports = [
+                finding
+                for finding in findings
+                if finding.get("type") == "open_port"
+            ]
+
             return ModuleResult(
                 module=NetworkScan.name,
                 status="success",
                 findings=findings,
                 raw_output=(
                     f"Resolved {target} to {ip_address}. "
-                    f"Checked common TCP ports."
+                    f"Checked {len(NetworkScan.COMMON_PORTS)} "
+                    f"common TCP ports. "
+                    f"Found {len(open_ports)} open port(s)."
                 ),
             )
 
@@ -89,5 +107,7 @@ class NetworkScan:
                 module=NetworkScan.name,
                 status="failed",
                 findings=[],
-                raw_output=f"Network scan failed: {exc}",
+                raw_output=(
+                    f"Network scan failed: {exc}"
+                ),
             )
